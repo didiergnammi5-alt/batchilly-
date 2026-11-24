@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BATCHILLY analyse foot – Probabilités et pronostics de matchs</title>
+<meta name="description" content="Estimez les probabilités d’un match de football (victoire, nul, buts, score probable) avec un modèle statistique, et suivez la réussite de vos pronostics.">
+<style>
+  :root{color-scheme:dark;--bg:#0f141b;--card:#1a212c;--line:#2a3342;--ink:#eef1f6;--mut:#9aa4b5;--acc:#3ecf8e;--warn:#ffb020}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS","Segoe UI",sans-serif;padding:0 14px calc(40px + env(safe-area-inset-bottom,0))}
+  header{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0)) 0 6px}
+  h1{margin:0;font-size:26px;color:var(--acc)} header p{margin:2px 0 0;color:var(--mut);font-size:14px}
+  main{max-width:560px;margin:0 auto}
+  nav{display:flex;gap:6px;margin:14px 0}
+  nav button{flex:1;padding:11px 6px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--mut);font:inherit;font-weight:700;cursor:pointer}
+  nav button[aria-selected=true]{background:var(--acc);color:#05261a;border-color:var(--acc)}
+  section[hidden]{display:none}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  h2{margin:0 0 10px;font-size:18px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
+  input{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0f141b;color:var(--ink);font:inherit}
+  input:focus-visible,button:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+  .full{grid-column:1/-1}
+  .go{width:100%;margin-top:12px;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#05261a;font:inherit;font-weight:800;font-size:17px;cursor:pointer}
+  .go.alt{background:#2b6cff;color:#fff}
+  .bar{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:8px 0;font-weight:800;font-size:14px}
+  .bar div{display:flex;align-items:center;justify-content:center;min-width:0}
+  .b1{background:#2b6cff}.bx{background:#6b7588}.b2{background:#e5484d}
+  .row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)} .row:last-child{border:0}
+  .mut{color:var(--mut);font-size:13px}
+  .pick{font-size:19px;font-weight:800;color:var(--acc)}
+  .item{padding:12px 0;border-bottom:1px solid var(--line)} .item:last-child{border:0}
+  .res button{padding:7px 10px;margin:6px 6px 0 0;border:1px solid var(--line);border-radius:9px;background:#0f141b;color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+  .ok{color:var(--acc)} .ko{color:#e5484d}
+  #err{color:#ff8a8a;min-height:20px;font-size:14px;margin-top:8px}
+  .note{border-left:4px solid var(--warn);padding-left:12px;color:var(--mut);font-size:14px}
+  nav button{font-size:13px;padding:11px 2px}
+  .plans{display:grid;gap:8px;margin:10px 0}
+  .plan{display:flex;justify-content:space-between;align-items:center;width:100%;padding:13px;border:2px solid var(--line);border-radius:12px;background:#0f141b;color:var(--ink);font:inherit;cursor:pointer;text-align:left}
+  .plan[aria-pressed=true]{border-color:var(--acc)} .plan b{color:var(--acc);font-size:17px}
+  a.go{display:block;text-align:center;text-decoration:none}
+  ol{padding-left:20px} li{margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>BATCHILLY <span style="color:var(--ink);font-weight:600">analyse foot</span></h1>
+  <p>Probabilités de match calculées à partir des statistiques que vous saisissez.</p>
+</header>
+<main>
+  <nav role="tablist" aria-label="Sections">
+    <button role="tab" id="t1" aria-selected="true" data-t="a">Analyser</button>
+    <button role="tab" id="t2" aria-selected="false" data-t="m">Pronostics</button>
+    <button role="tab" id="t3" aria-selected="false" data-t="s">Abonnement</button>
+    <button role="tab" id="t4" aria-selected="false" data-t="i">Méthode</button>
+  </nav>
+
+  <section id="a">
+    <div id="status" class="note" style="margin-bottom:12px;border-left-color:var(--acc)"></div>
+    <div class="card">
+      <h2>Le match</h2>
+      <div class="grid">
+        <div><label for="hn">Équipe à domicile</label><input id="hn" value="Équipe A" autocomplete="off"></div>
+        <div><label for="an">Équipe à l’extérieur</label><input id="an" value="Équipe B" autocomplete="off"></div>
+        <div class="full mut">Moyennes de buts par match (par exemple sur les 5 à 10 derniers matchs).</div>
+        <div><label for="hs">A : buts marqués</label><input id="hs" type="number" step="0.1" min="0" value="1.8" inputmode="decimal"></div>
+        <div><label for="hc">A : buts encaissés</label><input id="hc" type="number" step="0.1" min="0" value="1.0" inputmode="decimal"></div>
+        <div><label for="as">B : buts marqués</label><input id="as" type="number" step="0.1" min="0" value="1.2" inputmode="decimal"></div>
+        <div><label for="ac">B : buts encaissés</label><input id="ac" type="number" step="0.1" min="0" value="1.5" inputmode="decimal"></div>
+        <div><label for="lg">Buts par match (championnat)</label><input id="lg" type="number" step="0.1" min="0.5" value="2.7" inputmode="decimal"></div>
+        <div><label for="adv">Avantage du domicile</label><input id="adv" type="number" step="0.05" min="1" max="1.5" value="1.10" inputmode="decimal"></div>
+      </div>
+      <button class="go" id="calc">Calculer les probabilités</button>
+      <div id="err" role="alert"></div>
+    </div>
+    <div id="out"></div>
+  </section>
+
+  <section id="m" hidden>
+    <div class="card"><h2>Ma réussite</h2><div id="stats" class="mut">Aucun pronostic terminé pour l’instant.</div></div>
+    <div class="card"><h2>Historique</h2><div id="list" class="mut">Enregistrez une analyse pour la suivre ici.</div>
+      <button class="go alt" id="clr" style="display:none">Effacer l’historique</button></div>
+  </section>
+
+  <section id="s" hidden>
+    <div class="card"><h2>Abonnement</h2><div id="subState" class="pick" style="font-size:16px"></div>
+      <p class="mut" id="subMsg">1 analyse gratuite par jour. Abonnez-vous pour des analyses illimitées.</p>
+      <div class="plans">
+        <button class="plan" data-p="S" aria-pressed="true"><span>1 semaine</span><b>500 F</b></button>
+        <button class="plan" data-p="Q" aria-pressed="false"><span>2 semaines</span><b>1 000 F</b></button>
+        <button class="plan" data-p="M" aria-pressed="false"><span>1 mois</span><b>1 500 F</b></button>
+      </div></div>
+    <div class="card"><h2>Comment s’abonner</h2>
+      <ol><li>Envoyez <b id="amt"></b> par <b>MTN MoMo</b> au <b id="momo"></b> (<span id="momoName"></span>).</li>
+      <li>Envoyez la capture du paiement sur WhatsApp.</li>
+      <li>Vous recevez un code : saisissez-le ci-dessous.</li></ol>
+      <a class="go alt" id="wa" target="_blank" rel="noopener">Envoyer la preuve sur WhatsApp</a></div>
+    <div class="card"><h2>J’ai un code</h2><label for="code">Code d’activation</label>
+      <input id="code" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters">
+      <button class="go" id="act">Activer</button><div id="codeMsg" role="status" style="margin-top:8px"></div></div>
+  </section>
+
+  <section id="i" hidden>
+    <div class="card">
+      <h2>Comment ça marche</h2>
+      <p>L’outil estime le nombre de buts attendu pour chaque équipe en croisant l’attaque de l’une avec la défense de l’autre, puis applique la <strong>loi de Poisson</strong>, un modèle classique pour les scores au football. Il en déduit la probabilité de chaque score, puis celles de la victoire, du nul et du plus de 2,5 buts.</p>
+      <p>Les « cotes équitables » affichées sont simplement l’inverse des probabilités. Ce ne sont pas des cotes de bookmaker.</p>
+    </div>
+    <div class="card note">
+      <p><strong>Limites importantes.</strong> Le modèle ignore les blessures, les suspensions, la météo, la motivation et la composition des équipes. Il n’est pas fiable à 100 %, et aucune méthode ne l’est : un match peut toujours surprendre.</p>
+      <p><strong>Jeu responsable.</strong> Cette application ne permet ni de parier ni de gagner de l’argent. Elle est réservée aux personnes majeures. Si vous pariez ailleurs, ne misez jamais plus que ce que vous pouvez perdre, et parlez-en à un proche ou à un service d’aide de votre pays si le jeu devient un problème.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const pois = (k, l) => { let p = Math.exp(-l); for (let i = 1; i <= k; i++) p *= l / i; return p; };
+const pc = x => (x * 100).toFixed(1).replace('.', ',') + ' %';
+const fo = p => p > 0.001 ? (1 / p).toFixed(2).replace('.', ',') : '—';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let last = null, hist = [];
+try { hist = JSON.parse(localStorage.getItem('af_hist') || '[]'); } catch (e) {}
+const save = () => { try { localStorage.setItem('af_hist', JSON.stringify(hist)); } catch (e) {} };
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
+  ['a', 'm', 's', 'i'].forEach(id => $(id).hidden = id !== b.dataset.t);
+  if (b.dataset.t === 'm') render();
+  if (b.dataset.t === 's') renderSub();
+});
+
+function calc() {
+  const v = id => parseFloat(String($(id).value).replace(',', '.'));
+  const [hs, hc, as, ac, lgT, adv] = ['hs', 'hc', 'as', 'ac', 'lg', 'adv'].map(v);
+  if ([hs, hc, as, ac, lgT, adv].some(x => isNaN(x) || x < 0) || lgT < 0.5) { $('err').textContent = 'Vérifiez les nombres saisis.'; return; }
+  $('err').textContent = '';
+  if (!isSub()) { if (freeLeft() <= 0) { $('t3').click(); $('subMsg').textContent = 'Votre analyse gratuite du jour est utilisée. Abonnez-vous pour continuer.'; return; } useFree(); renderSub(); }
+  const lg = lgT / 2, f = x => Math.max(0.1, x);
+  const xh = Math.max(0.05, f(hs) / lg * f(ac) / lg * lg * adv), xa = Math.max(0.05, f(as) / lg * f(hc) / lg * lg * (2 - adv));
+  let p1 = 0, px = 0, p2 = 0, o25 = 0, btts = 0, tot = 0; const sc = [];
+  for (let i = 0; i <= 9; i++) for (let j = 0; j <= 9; j++) {
+    const p = pois(i, xh) * pois(j, xa); tot += p; sc.push([i, j, p]);
+    if (i > j) p1 += p; else if (i === j) px += p; else p2 += p;
+    if (i + j > 2) o25 += p; if (i > 0 && j > 0) btts += p;
+  }
+  p1 /= tot; px /= tot; p2 /= tot; o25 /= tot; btts /= tot;
+  sc.sort((a, b) => b[2] - a[2]);
+  const hn = $('hn').value.trim() || 'Équipe A', an = $('an').value.trim() || 'Équipe B';
+  const best = Math.max(p1, px, p2), pick = best === p1 ? '1' : best === p2 ? '2' : 'X';
+  const label = pick === '1' ? 'Victoire ' + hn : pick === '2' ? 'Victoire ' + an : 'Match nul';
+  last = { hn, an, pick, p: best, date: new Date().toLocaleDateString('fr-FR'), id: Date.now(), r: null };
+  const w = x => Math.max(8, Math.round(x * 100)) + '%';
+  $('out').innerHTML = `<div class="card">
+    <h2>${esc(hn)} – ${esc(an)}</h2>
+    <div class="mut">Résultat le plus probable</div><div class="pick">${esc(label)} (${pc(best)})</div>
+    <div class="bar" role="img" aria-label="Probabilités"><div class="b1" style="width:${w(p1)}">${Math.round(p1 * 100)}%</div><div class="bx" style="width:${w(px)}">${Math.round(px * 100)}%</div><div class="b2" style="width:${w(p2)}">${Math.round(p2 * 100)}%</div></div>
+    <div class="mut">1 = ${esc(hn)} · X = nul · 2 = ${esc(an)}</div>
+    <div class="row"><span>${esc(hn)} gagne</span><b>${pc(p1)} · cote éq. ${fo(p1)}</b></div>
+    <div class="row"><span>Match nul</span><b>${pc(px)} · cote éq. ${fo(px)}</b></div>
+    <div class="row"><span>${esc(an)} gagne</span><b>${pc(p2)} · cote éq. ${fo(p2)}</b></div></div>
+    <div class="card"><h2>Buts</h2>
+    <div class="row"><span>Buts attendus</span><b>${xh.toFixed(2).replace('.', ',')} – ${xa.toFixed(2).replace('.', ',')}</b></div>
+    <div class="row"><span>Plus de 2,5 buts</span><b>${pc(o25)}</b></div>
+    <div class="row"><span>Moins de 2,5 buts</span><b>${pc(1 - o25)}</b></div>
+    <div class="row"><span>Les deux équipes marquent</span><b>${pc(btts)}</b></div>
+    <h2 style="margin-top:14px">Scores les plus probables</h2>
+    ${sc.slice(0, 4).map(s => `<div class="row"><span>${s[0]} – ${s[1]}</span><b>${pc(s[2])}</b></div>`).join('')}
+    <button class="go alt" id="sv">Enregistrer ce pronostic</button>
+    <p class="mut">Estimation statistique : ce n’est pas une certitude.</p></div>`;
+  $('sv').onclick = () => { hist.unshift(Object.assign({}, last)); save(); $('sv').textContent = 'Enregistré ✓'; $('sv').disabled = true; };
+  $('out').scrollIntoView({ behavior: 'smooth' });
+}
+$('calc').onclick = calc;
+
+function render() {
+  const done = hist.filter(h => h.r), ok = done.filter(h => h.r === h.pick).length;
+  $('stats').innerHTML = done.length ? `<div class="pick">${ok} / ${done.length} (${Math.round(ok / done.length * 100)} %)</div><div class="mut">pronostics corrects</div>` : 'Aucun pronostic terminé pour l’instant.';
+  $('clr').style.display = hist.length ? 'block' : 'none';
+  $('list').innerHTML = hist.length ? hist.map(h => `<div class="item"><b>${esc(h.hn)} – ${esc(h.an)}</b> <span class="mut">${esc(h.date)}</span>
+    <div>Mon pronostic : <b>${h.pick === '1' ? esc(h.hn) : h.pick === '2' ? esc(h.an) : 'Nul'}</b> (${pc(h.p)})</div>
+    ${h.r ? `<div class="${h.r === h.pick ? 'ok' : 'ko'}">${h.r === h.pick ? '✓ Correct' : '✗ Raté'} — résultat : ${h.r === '1' ? esc(h.hn) : h.r === '2' ? esc(h.an) : 'Nul'}</div>`
+      : `<div class="res"><span class="mut">Résultat du match :</span><br><button data-i="${h.id}" data-r="1">${esc(h.hn)}</button><button data-i="${h.id}" data-r="X">Nul</button><button data-i="${h.id}" data-r="2">${esc(h.an)}</button></div>`}</div>`).join('') : 'Enregistrez une analyse pour la suivre ici.';
+  $('list').querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { const h = hist.find(x => x.id == b.dataset.i); if (h) { h.r = b.dataset.r; save(); render(); } });
+}
+$('clr').onclick = () => { if (confirm('Effacer tout l’historique ?')) { hist = []; save(); render(); } };
+
+/* ===== Abonnement (config : modifiez MOMO, NAME et WA) ===== */
+const CFG = { SECRET: '1BDBCCC14C0F', MOMO: '01 69 61 85 78', NAME: 'GNAMMI Didier', WA: '2290140423580', FREE: 1, WIN: 7 };
+const PL = { S: { d: 7, f: 500, n: '1 semaine' }, Q: { d: 14, f: 1000, n: '2 semaines' }, M: { d: 30, f: 1500, n: '1 mois' } };
+const DAY = 864e5;
+function h53(str, seed = 0) { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return 4294967296 * (2097151 & h2) + (h1 >>> 0); }
+const chk = b => h53(b + CFG.SECRET).toString(36).toUpperCase().slice(-4).padStart(4, '0');
+function nowT() { let s = 0; try { s = +localStorage.getItem('bt_seen') || 0; } catch (e) {} const n = Math.max(s, Date.now()); try { localStorage.setItem('bt_seen', n); } catch (e) {} return n; }
+function getSub() { try { return JSON.parse(localStorage.getItem('bt_sub') || 'null'); } catch (e) { return null; } }
+function isSub() { const s = getSub(); return !!s && s.exp > nowT(); }
+function freeLeft() { let f = null; try { f = JSON.parse(localStorage.getItem('bt_free') || 'null'); } catch (e) {} const d = Math.floor(nowT() / DAY); return !f || f.d !== d ? CFG.FREE : Math.max(0, CFG.FREE - f.n); }
+function useFree() { const d = Math.floor(nowT() / DAY), n = CFG.FREE - freeLeft() + 1; try { localStorage.setItem('bt_free', JSON.stringify({ d, n })); } catch (e) {} }
+function verify(raw) {
+  const c = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (c.length !== 12 || !PL[c[0]] || chk(c.slice(0, 8)) !== c.slice(8)) return { e: 'Code invalide.' };
+  const day = Math.floor(nowT() / DAY), iss = parseInt(c.slice(1, 5), 36);
+  if (day < iss - 1 || day > iss + CFG.WIN) return { e: 'Code expiré : il doit être activé dans les ' + CFG.WIN + ' jours.' };
+  return { c, p: PL[c[0]] };
+}
+function activate() {
+  const r = verify($('code').value), m = $('codeMsg');
+  if (r.e) { m.className = 'ko'; m.textContent = r.e; return; }
+  let used = []; try { used = JSON.parse(localStorage.getItem('bt_used') || '[]'); } catch (e) {}
+  if (used.includes(r.c)) { m.className = 'ko'; m.textContent = 'Ce code a déjà été utilisé sur cet appareil.'; return; }
+  const s = getSub(), exp = Math.max(nowT(), s ? s.exp : 0) + r.p.d * DAY;
+  try { used.push(r.c); localStorage.setItem('bt_used', JSON.stringify(used)); localStorage.setItem('bt_sub', JSON.stringify({ exp, plan: r.p.n })); } catch (e) {}
+  m.className = 'ok'; m.textContent = 'Abonnement activé : ' + r.p.n + ' ✓'; $('code').value = ''; renderSub();
+}
+let selP = 'S';
+function renderSub() {
+  const s = getSub(), on = isSub(), fl = freeLeft();
+  const t = on ? 'Abonné · actif jusqu’au ' + new Date(s.exp).toLocaleDateString('fr-FR') + ' (' + Math.ceil((s.exp - nowT()) / DAY) + ' j)' : 'Gratuit : ' + fl + ' analyse' + (fl > 1 ? 's' : '') + ' restante' + (fl > 1 ? 's' : '') + ' aujourd’hui';
+  $('status').textContent = t; $('subState').textContent = t;
+  const p = PL[selP];
+  $('amt').textContent = p.f.toLocaleString('fr-FR') + ' F (' + p.n + ')'; $('momo').textContent = CFG.MOMO; $('momoName').textContent = CFG.NAME;
+  $('wa').href = 'https://wa.me/' + CFG.WA + '?text=' + encodeURIComponent('Bonjour, j’ai payé ' + p.f + ' F (' + p.n + ') par MTN MoMo pour BATCHILLY analyse foot. Voici ma preuve de paiement.');
+  document.querySelectorAll('.plan').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === selP));
+}
+document.querySelectorAll('.plan').forEach(b => b.onclick = () => { selP = b.dataset.p; renderSub(); });
+$('act').onclick = activate; renderSub();
+</script>
+</body>
+</html>
