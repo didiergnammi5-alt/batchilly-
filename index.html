@@ -102,9 +102,9 @@
     <div class="card"><h2>Abonnement</h2><div id="subState" class="pick" style="font-size:16px"></div>
       <p class="mut" id="subMsg">1 analyse gratuite par jour. Abonnez-vous pour des analyses illimitées.</p>
       <div class="plans">
-        <button class="plan" data-p="S" aria-pressed="true"><span>1 semaine</span><b>500 F</b></button>
-        <button class="plan" data-p="Q" aria-pressed="false"><span>2 semaines</span><b>1 000 F</b></button>
-        <button class="plan" data-p="M" aria-pressed="false"><span>1 mois</span><b>1 500 F</b></button>
+        <button class="plan" data-p="S" aria-pressed="true"><span>1 semaine</span><b>1 000 F</b></button>
+        <button class="plan" data-p="Q" aria-pressed="false"><span>2 semaines</span><b>1 500 F</b></button>
+        <button class="plan" data-p="M" aria-pressed="false"><span>1 mois</span><b>3 000 F</b></button>
       </div></div>
     <div class="card"><h2>Comment s’abonner</h2>
       <ol><li>Envoyez <b id="amt"></b> par <b>MTN MoMo</b> au <b id="momo"></b> (<span id="momoName"></span>).</li>
@@ -258,7 +258,7 @@ $('clr').onclick = () => { if (confirm('Effacer tout l’historique ?')) { hist 
 
 /* ===== Abonnement (config : modifiez MOMO, NAME et WA) ===== */
 const CFG = { SECRET: '1BDBCCC14C0F', MOMO: '01 69 61 85 78', NAME: 'GNAMMI Didier', WA: '2290140423580', FREE: 1, WIN: 7 };
-const PL = { S: { d: 7, f: 500, n: '1 semaine' }, Q: { d: 14, f: 1000, n: '2 semaines' }, M: { d: 30, f: 1500, n: '1 mois' } };
+const PL = { S: { d: 7, f: 1000, n: '1 semaine' }, Q: { d: 14, f: 1500, n: '2 semaines' }, M: { d: 30, f: 3000, n: '1 mois' } };
 const DAY = 864e5;
 function h53(str, seed = 0) { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return 4294967296 * (2097151 & h2) + (h1 >>> 0); }
 const chk = b => h53(b + CFG.SECRET).toString(36).toUpperCase().slice(-4).padStart(4, '0');
