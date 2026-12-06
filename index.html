@@ -42,12 +42,23 @@
   .plan[aria-pressed=true]{border-color:var(--acc)} .plan b{color:var(--acc);font-size:17px}
   a.go{display:block;text-align:center;text-decoration:none}
   ol{padding-left:20px} li{margin:6px 0}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+  .chip{flex:0 0 auto;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:#0f141b;color:var(--mut);font:inherit;font-size:13px;cursor:pointer}
+  .chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#05261a;font-weight:700}
+  .day{margin:14px 0 2px;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+  .m{padding:12px 0;border-bottom:1px solid var(--line)} .m:last-child{border:0}
+  .mc{color:var(--mut);font-size:12px}
+  .mt{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;margin:6px 0}
+  .mt img{vertical-align:middle;margin:0 6px;width:22px;height:22px;object-fit:contain}
+  .vs{color:var(--mut);font-weight:400;font-size:13px}
+  .go.sm{padding:10px;font-size:15px;margin-top:4px}
+  details.card summary{cursor:pointer}
 </style>
 </head>
 <body>
 <header>
   <h1>BATCHILLY <span style="color:var(--ink);font-weight:600">analyse foot</span></h1>
-  <p>Probabilités de match calculées à partir des statistiques que vous saisissez.</p>
+  <p>Probabilités des matchs du jour, calculées à partir des statistiques des championnats.</p>
 </header>
 <main>
   <nav role="tablist" aria-label="Sections">
@@ -59,8 +70,12 @@
 
   <section id="a">
     <div id="status" class="note" style="margin-bottom:12px;border-left-color:var(--acc)"></div>
-    <div class="card">
-      <h2>Le match</h2>
+    <div class="card"><h2>Matchs à venir</h2>
+      <div id="chips" class="chips"></div>
+      <div id="mlist" class="mut">Chargement des matchs…</div></div>
+    <div id="out"></div>
+    <details class="card"><summary><b>Analyse libre</b> : saisir vous-même les statistiques</summary>
+      <h2 style="margin-top:12px">Le match</h2>
       <div class="grid">
         <div><label for="hn">Équipe à domicile</label><input id="hn" value="Équipe A" autocomplete="off"></div>
         <div><label for="an">Équipe à l’extérieur</label><input id="an" value="Équipe B" autocomplete="off"></div>
@@ -74,8 +89,7 @@
       </div>
       <button class="go" id="calc">Calculer les probabilités</button>
       <div id="err" role="alert"></div>
-    </div>
-    <div id="out"></div>
+    </details>
   </section>
 
   <section id="m" hidden>
@@ -105,6 +119,7 @@
   <section id="i" hidden>
     <div class="card">
       <h2>Comment ça marche</h2>
+      <p>Pour les matchs de la liste, les moyennes de buts marqués et encaissés viennent automatiquement du classement de la compétition (source : football-data.org). Pour tout autre match, utilisez l’analyse libre.</p>
       <p>L’outil estime le nombre de buts attendu pour chaque équipe en croisant l’attaque de l’une avec la défense de l’autre, puis applique la <strong>loi de Poisson</strong>, un modèle classique pour les scores au football. Il en déduit la probabilité de chaque score, puis celles de la victoire, du nul et du plus de 2,5 buts.</p>
       <p>Les « cotes équitables » affichées sont simplement l’inverse des probabilités. Ce ne sont pas des cotes de bookmaker.</p>
     </div>
@@ -132,12 +147,13 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   if (b.dataset.t === 's') renderSub();
 });
 
-function calc() {
-  const v = id => parseFloat(String($(id).value).replace(',', '.'));
-  const [hs, hc, as, ac, lgT, adv] = ['hs', 'hc', 'as', 'ac', 'lg', 'adv'].map(v);
-  if ([hs, hc, as, ac, lgT, adv].some(x => isNaN(x) || x < 0) || lgT < 0.5) { $('err').textContent = 'Vérifiez les nombres saisis.'; return; }
-  $('err').textContent = '';
-  if (!isSub()) { if (freeLeft() <= 0) { $('t3').click(); $('subMsg').textContent = 'Votre analyse gratuite du jour est utilisée. Abonnez-vous pour continuer.'; return; } useFree(); renderSub(); }
+function allow() {
+  if (isSub()) return true;
+  if (freeLeft() <= 0) { $('t3').click(); $('subMsg').textContent = 'Votre analyse gratuite du jour est utilisée. Abonnez-vous pour continuer.'; return false; }
+  return true;
+}
+function run(hs, hc, as, ac, lgT, adv, hn, an, info) {
+  if (!isSub()) { useFree(); renderSub(); }
   const lg = lgT / 2, f = x => Math.max(0.1, x);
   const xh = Math.max(0.05, f(hs) / lg * f(ac) / lg * lg * adv), xa = Math.max(0.05, f(as) / lg * f(hc) / lg * lg * (2 - adv));
   let p1 = 0, px = 0, p2 = 0, o25 = 0, btts = 0, tot = 0; const sc = [];
@@ -148,11 +164,11 @@ function calc() {
   }
   p1 /= tot; px /= tot; p2 /= tot; o25 /= tot; btts /= tot;
   sc.sort((a, b) => b[2] - a[2]);
-  const hn = $('hn').value.trim() || 'Équipe A', an = $('an').value.trim() || 'Équipe B';
   const best = Math.max(p1, px, p2), pick = best === p1 ? '1' : best === p2 ? '2' : 'X';
   const label = pick === '1' ? 'Victoire ' + hn : pick === '2' ? 'Victoire ' + an : 'Match nul';
   last = { hn, an, pick, p: best, date: new Date().toLocaleDateString('fr-FR'), id: Date.now(), r: null };
   const w = x => Math.max(8, Math.round(x * 100)) + '%';
+  const src = info ? `<div class="mut">Statistiques automatiques : ${esc(hn)} ${info.hpos}e (${info.hp} matchs) · ${esc(an)} ${info.apos}e (${info.ap} matchs)</div>` : '';
   $('out').innerHTML = `<div class="card">
     <h2>${esc(hn)} – ${esc(an)}</h2>
     <div class="mut">Résultat le plus probable</div><div class="pick">${esc(label)} (${pc(best)})</div>
@@ -160,18 +176,71 @@ function calc() {
     <div class="mut">1 = ${esc(hn)} · X = nul · 2 = ${esc(an)}</div>
     <div class="row"><span>${esc(hn)} gagne</span><b>${pc(p1)} · cote éq. ${fo(p1)}</b></div>
     <div class="row"><span>Match nul</span><b>${pc(px)} · cote éq. ${fo(px)}</b></div>
-    <div class="row"><span>${esc(an)} gagne</span><b>${pc(p2)} · cote éq. ${fo(p2)}</b></div></div>
+    <div class="row"><span>${esc(an)} gagne</span><b>${pc(p2)} · cote éq. ${fo(p2)}</b></div>${src}</div>
     <div class="card"><h2>Buts</h2>
     <div class="row"><span>Buts attendus</span><b>${xh.toFixed(2).replace('.', ',')} – ${xa.toFixed(2).replace('.', ',')}</b></div>
     <div class="row"><span>Plus de 2,5 buts</span><b>${pc(o25)}</b></div>
     <div class="row"><span>Moins de 2,5 buts</span><b>${pc(1 - o25)}</b></div>
     <div class="row"><span>Les deux équipes marquent</span><b>${pc(btts)}</b></div>
     <h2 style="margin-top:14px">Scores les plus probables</h2>
-    ${sc.slice(0, 4).map(s => `<div class="row"><span>${s[0]} – ${s[1]}</span><b>${pc(s[2])}</b></div>`).join('')}
+    ${sc.slice(0, 4).map(x => `<div class="row"><span>${x[0]} – ${x[1]}</span><b>${pc(x[2])}</b></div>`).join('')}
     <button class="go alt" id="sv">Enregistrer ce pronostic</button>
     <p class="mut">Estimation statistique : ce n’est pas une certitude.</p></div>`;
   $('sv').onclick = () => { hist.unshift(Object.assign({}, last)); save(); $('sv').textContent = 'Enregistré ✓'; $('sv').disabled = true; };
   $('out').scrollIntoView({ behavior: 'smooth' });
+}
+function calc() {
+  const v = id => parseFloat(String($(id).value).replace(',', '.'));
+  const [hs, hc, as, ac, lgT, adv] = ['hs', 'hc', 'as', 'ac', 'lg', 'adv'].map(v);
+  if ([hs, hc, as, ac, lgT, adv].some(x => isNaN(x) || x < 0) || lgT < 0.5) { $('err').textContent = 'Vérifiez les nombres saisis.'; return; }
+  $('err').textContent = '';
+  if (!allow()) return;
+  run(hs, hc, as, ac, lgT, adv, $('hn').value.trim() || 'Équipe A', $('an').value.trim() || 'Équipe B', null);
+}
+
+/* ===== Matchs automatiques (serveur Cloudflare + football-data.org) ===== */
+const API_URL = 'https://batchilly-api.didiergnammi5.workers.dev';
+let MS = [], compSel = 'ALL';
+const crest = t => t.crest ? `<img src="${esc(t.crest)}" alt="" loading="lazy" onerror="this.remove()">` : '';
+function dayLabel(d) {
+  const a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(d); b.setHours(0, 0, 0, 0);
+  const n = Math.round((b - a) / 864e5);
+  return n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : new Date(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+function renderMatches() {
+  const comps = [...new Map(MS.map(m => [m.comp, m.compName])).entries()];
+  $('chips').innerHTML = [['ALL', 'Tous (' + MS.length + ')'], ...comps].map(([c, n]) => `<button class="chip" data-c="${esc(c)}" aria-pressed="${c === compSel}">${esc(n)}</button>`).join('');
+  $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => { compSel = b.dataset.c; renderMatches(); });
+  const list = MS.filter(m => compSel === 'ALL' || m.comp === compSel).sort((a, b) => a.date.localeCompare(b.date));
+  if (!list.length) { $('mlist').textContent = 'Aucun match à afficher pour le moment.'; return; }
+  let html = '', day = '';
+  list.forEach(m => {
+    const d = dayLabel(m.date); if (d !== day) { html += `<div class="day">${esc(d)}</div>`; day = d; }
+    const fin = m.status === 'FINISHED', live = m.status === 'IN_PLAY' || m.status === 'PAUSED';
+    const time = fin ? 'Terminé' : live ? 'En cours' : new Date(m.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    html += `<div class="m"><div class="mc">${esc(m.compName)} · ${time}</div>
+      <div class="mt"><span>${crest(m.home)}${esc(m.home.name)}</span><span class="vs">vs</span><span>${esc(m.away.name)}${crest(m.away)}</span></div>
+      ${fin || live ? '' : `<button class="go sm" data-id="${m.id}">Voir le pronostic</button>`}</div>`;
+  });
+  $('mlist').innerHTML = html;
+  $('mlist').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => analyseMatch(MS.find(m => m.id == b.dataset.id)));
+}
+async function loadMatches() {
+  try {
+    const r = await fetch(API_URL + '/matches'), j = await r.json();
+    if (!Array.isArray(j)) throw new Error(j.error || 'Réponse inattendue');
+    MS = j; renderMatches();
+  } catch (e) { $('mlist').textContent = 'Impossible de charger les matchs pour le moment. Utilisez l’analyse libre ci-dessous.'; $('chips').innerHTML = ''; }
+}
+async function analyseMatch(m) {
+  if (!m || !allow()) return;
+  $('out').innerHTML = '<div class="card mut">Analyse en cours…</div>';
+  $('out').scrollIntoView({ behavior: 'smooth' });
+  try {
+    const r = await fetch(API_URL + '/analyse?comp=' + encodeURIComponent(m.comp) + '&home=' + m.home.id + '&away=' + m.away.id), d = await r.json();
+    if (d.error) throw new Error(d.error);
+    run(d.hs, d.hc, d.as, d.ac, d.lg, 1.10, m.home.name, m.away.name, d);
+  } catch (e) { $('out').innerHTML = '<div class="card ko">' + esc(e.message || 'Analyse impossible pour ce match.') + ' Essayez l’analyse libre.</div>'; }
 }
 $('calc').onclick = calc;
 
@@ -225,7 +294,7 @@ function renderSub() {
   document.querySelectorAll('.plan').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === selP));
 }
 document.querySelectorAll('.plan').forEach(b => b.onclick = () => { selP = b.dataset.p; renderSub(); });
-$('act').onclick = activate; renderSub();
+$('act').onclick = activate; renderSub(); loadMatches();
 </script>
 </body>
 </html>
